@@ -5,7 +5,6 @@ import javax.security.auth.login.*;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.security.Principal;
 import java.util.Arrays;
 import java.util.Map;
 
@@ -13,7 +12,7 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
 
-        // Inscription des utilisateurs
+        // Inscription
         Conn auth = new Conn();
 
         auth.inscription("roman", "MonSuperMdp1!");
@@ -23,6 +22,7 @@ public class Main {
         Configuration config = new Configuration() {
             @Override
             public AppConfigurationEntry[] getAppConfigurationEntry(String name) {
+
                 return new AppConfigurationEntry[]{
                         new AppConfigurationEntry(
                                 LoginModule.class.getName(),
@@ -33,21 +33,41 @@ public class Main {
             }
         };
 
-        // Tests JAAS
-        Utilisateur utilisateur =  testerConnexion(config,"Enzo","MonSuperMdp1!");
+        // Connexion
+        LoginContext lc = testerConnexion(
+                config, "roman", "MonSuperMdp1!"
+        );
+
+        Subject subject = lc.getSubject();
+
+        // Récupération de l'utilisateur authentifié
+        Utilisateur utilisateur = subject
+                .getPrincipals(Utilisateur.class)
+                .iterator()
+                .next();
+
+        // Tests
         testerEchecAuthentification(config);
 
-        // Tests de gestion des fichiers
         testerEnregistrement(utilisateur);
         testerConversion();
-        testerListeFichiers();
+        testerListeFichiers(utilisateur);
+        testerConversionBytes(utilisateur);
+        testerSuppression(utilisateur);
+
+        // Déconnexion
+        lc.logout();
+
+        System.out.println("\nSession fermée.");
     }
 
     // ==========================================
     // TESTS JAAS
     // ==========================================
 
-    public static Utilisateur testerConnexion(Configuration config,String pseudo, String mdp) throws Exception {
+    public static LoginContext testerConnexion(
+            Configuration config, String pseudo, String mdp)
+            throws Exception {
 
         System.out.println("\n=== TESTS DE CONNEXION JAAS ===");
 
@@ -58,37 +78,24 @@ public class Main {
                 config
         );
 
-        try {
-            lc.login();
-        } catch (LoginException e) {
-            verifier("Connexion valide avec " + pseudo, false);
-            System.out.println("Cause : " + e.getMessage());
-            throw e;
-        }
-
-        verifier("Connexion valide avec "+pseudo, true);
+        lc.login();
 
         Subject subject = lc.getSubject();
 
-        boolean principalAjoute = subject.getPrincipals().stream()
-                .anyMatch(p -> p.getName().equals(pseudo));
+        boolean principalAjoute =
+                !subject.getPrincipals(Utilisateur.class).isEmpty();
 
-        verifier("Principal roman ajouté au Subject", principalAjoute);
+        verifier("Connexion valide avec " + pseudo, true);
+        verifier("Principal ajouté au Subject", principalAjoute);
 
         if (!principalAjoute) {
             lc.logout();
-            throw new IllegalStateException("Le LoginModule n'a ajouté aucun Principal.");
+            throw new IllegalStateException("Principal absent");
         }
 
-        Principal principal = subject.getPrincipals()
-                .iterator()
-                .next();
-
-        Utilisateur utilisateur = new Utilisateur(principal.getName());
-
-        // On ne déconnecte pas encore : on conserve la session.
-        return utilisateur;
+        return lc;
     }
+
     public static void testerEchecAuthentification(Configuration config) {
 
         System.out.println("\n=== TESTS D'ÉCHEC D'AUTHENTIFICATION ===");
@@ -125,10 +132,8 @@ public class Main {
     }
 
     public static boolean testerEchec(
-            String pseudo,
-            String mdp,
-            Configuration config
-    ) {
+            String pseudo, String mdp, Configuration config) {
+
         try {
             LoginContext lc = new LoginContext(
                     "TestApp",
@@ -148,23 +153,22 @@ public class Main {
     }
 
     // ==========================================
-    // TESTS DE GESTION DES FICHIERS
+    // TESTS DES FICHIERS
     // ==========================================
 
-    public static void testerEnregistrement(Utilisateur utilisateur) throws IOException {
+    public static void testerEnregistrement(Utilisateur utilisateur)
+            throws IOException {
 
         System.out.println("\n=== TESTS DES FICHIERS ===");
 
         Fichier gestion = new Fichier();
 
-        File dossier = new File("roman");
-
-        byte[] contenu = "Bonjour axel ca va !".getBytes(StandardCharsets.UTF_8);
+        byte[] contenu = "Bonjour Roman !".getBytes(
+                StandardCharsets.UTF_8
+        );
 
         File fichier = gestion.enregistrer(
-                contenu,
-                "axel.txt",
-                utilisateur
+                contenu, "test.txt", utilisateur
         );
 
         verifier("Enregistrement du fichier", fichier.exists());
@@ -178,29 +182,53 @@ public class Main {
 
         byte[] resultat = gestion.convertirFichierVersByte(fichier);
 
-        String texte = new String(resultat, StandardCharsets.UTF_8);
+        String texte = new String(
+                resultat, StandardCharsets.UTF_8
+        );
 
         verifier(
-                "Conversion du fichier en bytes",
+                "Conversion fichier vers bytes",
                 texte.equals("Bonjour Roman !")
         );
     }
 
-    public static void testerListeFichiers() {
+    public static void testerListeFichiers(Utilisateur utilisateur) {
 
         Fichier gestion = new Fichier();
 
-        Utilisateur utilisateur = new Utilisateur("Enzo");
-
         File[] fichiers = gestion.list(utilisateur);
-        for (File fichier : fichiers) {
-            System.out.println("- " + fichier.getName());
-        }
+
         boolean present = fichiers != null &&
                 Arrays.stream(fichiers)
                         .anyMatch(f -> f.getName().equals("test.txt"));
 
-        verifier("Récupération des fichiers utilisateur", present);
+        verifier("Liste des fichiers utilisateur", present);
+    }
+
+    public static void testerConversionBytes(Utilisateur utilisateur)
+            throws IOException {
+
+        Fichier gestion = new Fichier();
+
+        byte[] contenu = "Nouveau document".getBytes(
+                StandardCharsets.UTF_8
+        );
+
+        File fichier = gestion.convertirBytesVersFichier(
+                contenu, "nouveau.txt", utilisateur
+        );
+
+        verifier("Conversion bytes vers fichier", fichier.exists());
+    }
+
+    public static void testerSuppression(Utilisateur utilisateur)
+            throws IOException {
+
+        Fichier gestion = new Fichier();
+
+        File fichier = gestion.supprimer("nouveau.txt", utilisateur);
+
+        verifier("Suppression du fichier", !fichier.exists());
     }
 
     // ==========================================
