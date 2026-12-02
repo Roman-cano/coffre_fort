@@ -32,6 +32,22 @@ public class Fichier implements FichierInterface {
 
     }
 
+    @Override
+    public File convertirBytesVersFichier(byte[] contenu, String nom, Utilisateur utilisateur) throws IOException {
+
+        File dossier = new File("utilisateur/" + utilisateur.getName());
+
+        if (!dossier.exists() && !dossier.mkdirs()) {
+            throw new IOException("Impossible de créer le dossier utilisateur");
+        }
+
+        File fichier = new File(dossier, nom);
+
+        Files.write(fichier.toPath(), contenu);
+
+        return fichier;
+    }
+
 
     @Override
     public File enregistrer(byte[] contenu, String nom, Utilisateur utilisateur) throws IOException {

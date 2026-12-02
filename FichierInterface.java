@@ -5,8 +5,12 @@ import java.util.List;
 public interface FichierInterface {
 
     public File[] list(Utilisateur utilisateur);
+
     public byte[] convertirFichierVersByte(File file) throws IOException;
+
     public File enregistrer(byte[] contenu, String nom, Utilisateur utilisateur) throws IOException;
+
     public File supprimer(String nom, Utilisateur utilisateur) throws IOException;
 
+    public File convertirBytesVersFichier(byte[] contenu, String nom, Utilisateur utilisateur) throws IOException;
 }
