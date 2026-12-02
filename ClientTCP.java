@@ -27,10 +27,23 @@ import java.util.Base64;
 import java.util.Base64.Decoder;
 import java.util.Base64.Encoder;
 
+/**
+ * This class handles all server interactions to store encrypted files in a distant safe
+ */
 public final class ClientTCP {
-
+	/**
+	 * A key generator for the encryption
+	 */
     private final KeyGenerator kg;
+    
+    /**
+     * The key from the generator
+     */
     private final SecretKey key;
+    
+    /**
+     * The RSA key used for authentication
+     */
     private final KeyFactory factory;
     private final Decoder decoder;
     private final Encoder encoder;
@@ -40,6 +53,9 @@ public final class ClientTCP {
     private PrintWriter out;
     private BufferedReader in;
 
+    /**
+     * @throws NoSuchAlgorithmException The class encrypts all the data before sending it, but the cipher creation can fail sometimes
+     */
     public ClientTCP() throws NoSuchAlgorithmException {
         kg = KeyGenerator.getInstance("AES");
         key = kg.generateKey();
@@ -109,6 +125,7 @@ public final class ClientTCP {
 
             try (var br = new BufferedReader(new FileReader(filepath))) {
                 String line;
+                out.println("PUT:");
                 while ((line = br.readLine()) != null) {
                     var result = cipher.doFinal(line.getBytes(StandardCharsets.UTF_8));
                     var messageChiffre = encoder.encodeToString(result);
@@ -122,13 +139,18 @@ public final class ClientTCP {
         }
     }
 
+    /**
+     * Asks the server to send the file then decrypts it
+     * @param filename the file to get from the server
+     * @throws Exception if the connection failed
+     */
     public void get (String filename) throws Exception {
     	connect();
     	try {
             var cipher = Cipher.getInstance("AES");
             cipher.init(Cipher.DECRYPT_MODE, key);
 
-            out.println(filename);
+            out.println("GET:"+filename);
             try (var fw = new FileWriter(filename)){
                 String line;
                 while ((line = in.readLine()) != null) {
@@ -139,6 +161,33 @@ public final class ClientTCP {
             String reponse = in.readLine();
             System.out.println("Serveur : " + reponse);
             }
+        } finally {
+            close();
+        }
+    }
+
+    public void list() throws Exception {
+    	connect();
+    	try {
+            out.println("LIST:");
+            String line;
+            while ((line = in.readLine()) != null) {
+            	var titre = decoder.decode(line.getBytes(StandardCharsets.UTF_8));
+            	System.out.println(new String(titre));
+            }
+            String reponse = in.readLine();
+            System.out.println("Serveur : " + reponse);
+        } finally {
+            close();
+        }
+    }
+
+    public void delete (String filename) throws Exception {
+    	connect();
+    	try {
+            out.println("DELETE:"+filename);
+            String reponse = in.readLine();
+            System.out.println("Serveur : " + reponse);
         } finally {
             close();
         }
