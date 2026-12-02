@@ -1,8 +1,6 @@
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
 
 public class Fichier implements FichierInterface {
     @Override
@@ -13,6 +11,16 @@ public class Fichier implements FichierInterface {
         return contenu;
 
     }
+    @Override
+    public boolean verifierTailleFichier(File fichier){
+        long tailleMax = 10 * 1024 * 1024;
+
+        if (fichier.length() > tailleMax) {
+            return false;
+        }
+        return true;
+    }
+
 
 
     public byte[][] convertirFichiersVersBytes(File[] fichiers) throws IOException {
@@ -84,5 +92,8 @@ public class Fichier implements FichierInterface {
 
         return fichier;
     }
+
+
+
 
 }
