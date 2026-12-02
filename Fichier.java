@@ -14,6 +14,18 @@ public class Fichier implements FichierInterface {
 
     }
 
+
+    public byte[][] convertirFichiersVersBytes(File[] fichiers) throws IOException {
+
+        byte[][] contenus = new byte[fichiers.length][];
+
+        for (int i = 0; i < fichiers.length; i++) {
+            contenus[i] = Files.readAllBytes(fichiers[i].toPath());
+        }
+
+        return contenus;
+    }
+
     @Override
     public byte[] convertirFichierVersByte(File fichier) throws IOException {
         return Files.readAllBytes(fichier.toPath());
@@ -38,9 +50,23 @@ public class Fichier implements FichierInterface {
     }
 
     @Override
-    public File supprimer(String nom, Utilisateur utilisateur) {
-        String nomUti = utilisateur.getName();
-        return null;
+    public File supprimer(String nom, Utilisateur utilisateur) throws IOException {
+
+        File dossier = new File("utilisateur/" + utilisateur.getName());
+
+        File fichier = new File(dossier, nom);
+
+        if (!fichier.exists()) {
+            throw new IOException("Le fichier n'existe pas");
+        }
+
+        if (!fichier.isFile()) {
+            throw new IOException("Ce n'est pas un fichier");
+        }
+
+        Files.delete(fichier.toPath());
+
+        return fichier;
     }
 
 }
