@@ -6,121 +6,102 @@ import javax.security.auth.login.*;
 import java.io.*;
 import java.net.*;
 
-import java.util.Map;
-
 public class Serveur {
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
 
-        try {
-            ServerSocket serveur = new ServerSocket(4444);
-            System.out.println("Serveur démarré...");
-
-            Socket client = serveur.accept();
+        ServerSocket serverSocket = new ServerSocket(4444);
+        System.out.println("Serveur en attente de connexion...");
+        try (Socket clientSocket = serverSocket.accept()) {
             System.out.println("Client connecté !");
+            BufferedReader in = new BufferedReader(
+                    new InputStreamReader(clientSocket.getInputStream())
+            );
+            PrintWriter out = new PrintWriter(
+                    clientSocket.getOutputStream(), true
+            );
+            String pseudo = in.readLine();
+            String motDePasse = in.readLine();
 
-            DataInputStream in = new DataInputStream(client.getInputStream());
-            DataOutputStream out = new DataOutputStream(client.getOutputStream());
-
-            // Récupération des identifiants
-            String pseudo = in.readUTF();
-            String mdp = in.readUTF();
-
-            // Configuration JAAS
-            Configuration configuration = new Configuration() {
-                @Override
-                public AppConfigurationEntry[] getAppConfigurationEntry(String nom) {
-
-                    return new AppConfigurationEntry[]{
-                            new AppConfigurationEntry(
-                                    LoginModule.class.getName(),
-                                    AppConfigurationEntry.LoginModuleControlFlag.REQUIRED,
-                                    Map.of()
-                            )
-                    };
-                }
-            };
-
-            // CallbackHandler
+            if (pseudo == null || motDePasse == null) {
+                throw new IOException("Identifiants manquants");
+            }
             CallbackHandler handler = callbacks -> {
                 for (Callback callback : callbacks) {
-
-                    if (callback instanceof NameCallback) {
-                        ((NameCallback) callback).setName(pseudo);
+                    if (callback instanceof NameCallback nc) {
+                        nc.setName(pseudo);
                     }
-
-                    if (callback instanceof PasswordCallback) {
-                        ((PasswordCallback) callback).setPassword(mdp.toCharArray());
+                    if (callback instanceof PasswordCallback pc) {
+                        pc.setPassword(motDePasse.toCharArray());
                     }
                 }
             };
-
-            // Authentification JAAS
-            LoginContext contexte = new LoginContext(
-                    "CoffreFort",
-                    new Subject(),
-                    handler,
-                    configuration
-            );
+            Subject subject = new Subject();
 
             try {
+                LoginContext contexte = new LoginContext(
+                        "CoffreFort",
+                        subject,
+                        handler
+                );
                 contexte.login();
-
                 System.out.println("Authentification réussie !");
-
-                // Récupération de l'utilisateur
-                Subject sujet = contexte.getSubject();
-
-                Utilisateur utilisateur =
-                        sujet.getPrincipals(Utilisateur.class).iterator().next();
-
-                out.writeUTF("AUTH_OK");
-                out.flush();
-
-                System.out.println("Utilisateur connecté : " + utilisateur.getName());
-
-                // Communication avec le client
-                boolean continuer = true;
-
-                while (continuer) {
-
-                    String commande = in.readUTF();
-
-                    switch (commande) {
-
-                        case "TEST":
-                            System.out.println("Commande reçue : TEST");
-                            out.writeUTF("Réponse du serveur");
-                            out.flush();
-                            break;
-
-                        case "EXIT":
-                            out.writeUTF("BYE");
-                            out.flush();
-                            continuer = false;
-                            break;
-
-                        default:
-                            out.writeUTF("Commande inconnue");
-                            out.flush();
-                    }
-                }
-
-                contexte.logout();
-
+                out.println("AUTH_OK");
             } catch (LoginException e) {
 
-                out.writeUTF("AUTH_FAIL");
-                out.flush();
+                System.out.println("Authentification refusée !");
+                out.println("AUTH_ECHEC");
+                return;
+            }
+            String userInput = in.readLine();
 
-                System.out.println("Échec de l'authentification !");
+            if (userInput != null) {
+                String[] requete = userInput.split(":");
+                String methode = requete[0];
+
+                switch (methode) {
+                    case "LIST":
+                        Fichier fichier = new Fichier();
+                        Utilisateur utilisateur = (Utilisateur) subject
+                                .getPrincipals(Utilisateur.class)
+                                .iterator()
+                                .next();
+
+                        File[] fichiers = fichier.list(utilisateur);
+
+                        if (fichiers != null) {
+
+                            for (File f : fichiers) {
+                                if (f.isFile()) {
+                                    out.println(f.getName());
+                                }
+                            }
+                        }
+
+                        out.println("FIN");
+
+                        break;
+                    case "PUT":
+                        System.out.println("Demande d'envoi de fichier");
+                        break;
+                    case "GET":
+                        System.out.println("Demande de récupération de fichier");
+                        break;
+                    case "DELETE":
+                        if (requete.length > 1) {
+                            String nomFichier = requete[1];
+                            System.out.println(
+                                    "Demande de suppression : " + nomFichier
+                            );
+                        }
+                        break;
+                    default:
+                        out.println("Commande inconnue");
+                }
             }
 
-            client.close();
-            serveur.close();
-
-        } catch (IOException | LoginException e) {
-            e.printStackTrace();
+        } finally {
+            serverSocket.close();
         }
     }
 }

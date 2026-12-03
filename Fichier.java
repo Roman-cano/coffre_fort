@@ -3,6 +3,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 
 public class Fichier implements FichierInterface {
+    private static final long TAILLE_MAX = 10L * 1024 * 1024;
     @Override
     public File[] list(Utilisateur utilisateur){
         File dossier = new File("utilisateur/" + utilisateur.getName());
@@ -13,12 +14,11 @@ public class Fichier implements FichierInterface {
     }
     @Override
     public boolean verifierTailleFichier(File fichier){
-        long tailleMax = 10 * 1024 * 1024;
+        return fichier.length() < TAILLE_MAX;
+    }
 
-        if (fichier.length() > tailleMax) {
-            return false;
-        }
-        return true;
+    public boolean verifierTailleContenu(byte[] contenu) {
+        return contenu.length < TAILLE_MAX;
     }
 
 
