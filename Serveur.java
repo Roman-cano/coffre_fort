@@ -96,10 +96,7 @@ public class Serveur {
                         Fichier fichierPut = new Fichier();
                         while ((ligne = in.readLine()) != null) {
                             contenu.append(ligne).append('\n');
-                            if (contenu.length() > 14_000_000) {
-                                out.println("ERREUR: fichier trop volumineux");
-                                return;
-                            }
+
                         }
                         try {
                             fichierPut.enregistrer(contenu.toString().getBytes(StandardCharsets.UTF_8), nomFichier, utilisateur);
