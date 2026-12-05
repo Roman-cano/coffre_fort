@@ -13,7 +13,9 @@ import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
 
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
 import java.util.Scanner;
 
 /**
@@ -190,12 +192,15 @@ public final class ClientTCP {
      * Asks the server to send a list of all the names of the files stored on the server
      * @throws Exception if the connection failed
      */
-    public void list() throws Exception {
+    public List<String> list() throws Exception {
+        ArrayList<String> fichier = new ArrayList<>();
         out.println("LIST:");
         String line;
         while ((line = in.readLine()) != null && !"FIN".equals(line)) {
             System.out.println(line);
+            fichier.add(line);
         }
+        return fichier;
     }
 
     /**
