@@ -1,10 +1,9 @@
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
 
 public class Fichier implements FichierInterface {
+    private static final long TAILLE_MAX = 10L * 1024 * 1024;
     @Override
     public File[] list(Utilisateur utilisateur){
         File dossier = new File("utilisateur/" + utilisateur.getName());
@@ -13,12 +12,35 @@ public class Fichier implements FichierInterface {
         return contenu;
 
     }
+    @Override
+    public boolean verifierTailleFichier(File fichier){
+        return fichier.length() < TAILLE_MAX;
+    }
+
+    public boolean verifierTailleContenu(byte[] contenu) {
+        return contenu.length < TAILLE_MAX;
+    }
+
+
+
+    public byte[][] convertirFichiersVersBytes(File[] fichiers) throws IOException {
+
+        byte[][] contenus = new byte[fichiers.length][];
+
+        for (int i = 0; i < fichiers.length; i++) {
+            contenus[i] = Files.readAllBytes(fichiers[i].toPath());
+        }
+
+        return contenus;
+    }
 
     @Override
     public byte[] convertirFichierVersByte(File fichier) throws IOException {
         return Files.readAllBytes(fichier.toPath());
 
     }
+
+
 
 
     @Override
@@ -37,10 +59,28 @@ public class Fichier implements FichierInterface {
         return fichier;
     }
 
+
     @Override
-    public File supprimer(String nom, Utilisateur utilisateur) {
-        String nomUti = utilisateur.getName();
-        return null;
+    public File supprimer(String nom, Utilisateur utilisateur) throws IOException {
+
+        File dossier = new File("utilisateur/" + utilisateur.getName());
+
+        File fichier = new File(dossier, nom);
+
+        if (!fichier.exists()) {
+            throw new IOException("Le fichier n'existe pas");
+        }
+
+        if (!fichier.isFile()) {
+            throw new IOException("Ce n'est pas un fichier");
+        }
+
+        Files.delete(fichier.toPath());
+
+        return fichier;
     }
+
+
+
 
 }

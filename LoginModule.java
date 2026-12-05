@@ -38,8 +38,9 @@ public class LoginModule implements javax.security.auth.spi.LoginModule {
         this.motDePasse = mdp.getPassword();
         mdp.clearPassword();
 
-        if(pseudo == null || motDePasse == null) {
-            throw new LoginException("identifaints non saisie");
+        if (this.pseudo == null || this.pseudo.isBlank()
+                || this.motDePasse == null || this.motDePasse.length == 0) {
+            throw new LoginException("Identifiants non renseignés");
         }
 
         boolean ok = connexion.connexion(this.pseudo,new String(this.motDePasse));

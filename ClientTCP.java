@@ -49,44 +49,44 @@ public final class ClientTCP {
      * The RSA key used for authentication
      */
     private final KeyFactory factory;
-    
+
     /**
      * The RSA decoder
      */
     private final Decoder decoder;
-    
+
     /**
      * The RSA encoder
      */
     private final Encoder encoder;
-    
+
     /**
      * The AES encryption and decryption instance
      */
     private final Cipher cipher;
 
     // État de la connexion
-    
+
     /**
      * The server to connect to
      */
     private Socket server;
-    
+
     /**
      * The output that sends to the server
      */
     private PrintWriter out;
-    
+
     /**
      * The input that reads from the server
      */
     private BufferedReader in;
-    
+
     /**
      * The client's username
      */
     private String username;
-    
+
     /**
      * The client's password (ciphered)
      */
@@ -253,7 +253,7 @@ public final class ClientTCP {
             close();
         }
     }
-    
+
     /**
      * Ends the connection with the server
      */
