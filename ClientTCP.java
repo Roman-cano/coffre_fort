@@ -25,12 +25,12 @@ import java.util.Scanner;
  */
 public final class ClientTCP {
 	/**
-	 * A key generator for the encryption
+	 * An AES key generator for the encryption
 	 */
     private final KeyGenerator kg;
     
     /**
-     * The key from the generator
+     * The AES key from the generator
      */
     private final SecretKey key;
 
@@ -38,8 +38,6 @@ public final class ClientTCP {
      * The AES encryption and decryption instance
      */
     private final Cipher cipher;
-
-    // État de la connexion
     
     /**
      * The server to connect to
