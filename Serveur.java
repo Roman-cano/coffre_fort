@@ -1,153 +1,210 @@
-
 import javax.security.auth.Subject;
-import javax.security.auth.callback.*;
-import javax.security.auth.login.*;
+import javax.security.auth.callback.Callback;
+import javax.security.auth.callback.CallbackHandler;
+import javax.security.auth.callback.NameCallback;
+import javax.security.auth.callback.PasswordCallback;
+import javax.security.auth.login.AppConfigurationEntry;
+import javax.security.auth.login.Configuration;
+import javax.security.auth.login.LoginContext;
+import javax.security.auth.login.LoginException;
 
-import java.io.*;
-import java.net.*;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.PrintWriter;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
-import java.util.List;
-import java.util.Objects;
+import java.util.Map;
 
 public class Serveur {
 
-    public static void main(String[] args) throws IOException {
-
-        ServerSocket serverSocket = new ServerSocket(4444);
-        System.out.println("Serveur en attente de connexion...");
-        try (Socket clientSocket = serverSocket.accept()) {
-            System.out.println("Client connecté !");
-            BufferedReader in = new BufferedReader(
-                    new InputStreamReader(clientSocket.getInputStream())
-            );
-            PrintWriter out = new PrintWriter(
-                    clientSocket.getOutputStream(), true
-            );
-            String pseudo = in.readLine();
-            String motDePasse = in.readLine();
-
-            if (pseudo == null || motDePasse == null) {
-                throw new IOException("Identifiants manquants");
-            }
-            CallbackHandler handler = callbacks -> {
-                for (Callback callback : callbacks) {
-                    if (callback instanceof NameCallback nc) {
-                        nc.setName(pseudo);
-                    }
-                    if (callback instanceof PasswordCallback pc) {
-                        pc.setPassword(motDePasse.toCharArray());
-                    }
-                }
+    private static final Configuration JAAS_CONFIG = new Configuration() {
+        @Override
+        public AppConfigurationEntry[] getAppConfigurationEntry(String name) {
+            return new AppConfigurationEntry[]{
+                    new AppConfigurationEntry(
+                            LoginModule.class.getName(),
+                            AppConfigurationEntry.LoginModuleControlFlag.REQUIRED,
+                            Map.of()
+                    )
             };
+        }
+    };
 
-            Subject subject = new Subject();
+    /**
+     * Authentifie un utilisateur via JAAS (LoginContext -> LoginModule -> Conn).
+     * Retourne le Subject authentifié si succès, sinon null.
+     */
+    private static Subject connexion(String pseudo, String motDePasse) {
+        if (pseudo == null || motDePasse == null) {
+            return null;
+        }
 
-            try {
-                LoginContext contexte = new LoginContext(
-                        "CoffreFort",
-                        subject,
-                        handler
-                );
-                contexte.login();
-                System.out.println("Authentification réussie !");
-                out.println("AUTH_OK");
-            } catch (LoginException e) {
-
-                System.out.println("Authentification refusée !");
-                out.println("AUTH_ECHEC");
-                return;
+        CallbackHandler handler = callbacks -> {
+            for (Callback callback : callbacks) {
+                if (callback instanceof NameCallback nc) {
+                    nc.setName(pseudo);
+                }
+                if (callback instanceof PasswordCallback pc) {
+                    pc.setPassword(motDePasse.toCharArray());
+                }
             }
-            Fichier fichier = new Fichier();
-            BufferedReader stdIn = new BufferedReader(new InputStreamReader((System.in)));
-            String userInput = in.readLine();
-            Utilisateur utilisateur = (Utilisateur) subject
-                    .getPrincipals(Utilisateur.class)
-                    .iterator()
-                    .next();
-            while ((userInput = stdIn.readLine()) != null) {
-                String[] requete = userInput.split(":");
-                String methode = requete[0];
+        };
 
-                switch (methode) {
+        Subject subject = new Subject();
 
-                    case "LIST":
+        try {
+            LoginContext contexte = new LoginContext("CoffreFort", subject, handler, JAAS_CONFIG);
+            contexte.login();
+            System.out.println("Authentification réussie pour : " + pseudo);
+            return subject;
+        } catch (LoginException e) {
+            System.out.println("Authentification refusée : " + e.getMessage());
+            return null;
+        }
+    }
 
+    public static void main(String[] args) throws IOException {
+        try (ServerSocket serverSocket = new ServerSocket(4444)) {
+            System.out.println("Serveur en attente de connexion...");
 
+            while (true) {
+                try (Socket clientSocket = serverSocket.accept()) {
+                    System.out.println("Client connecté !");
 
-                        File[] fichiers = fichier.list(utilisateur);
+                    BufferedReader in = new BufferedReader(
+                            new InputStreamReader(clientSocket.getInputStream(), StandardCharsets.UTF_8)
+                    );
+                    PrintWriter out = new PrintWriter(
+                            clientSocket.getOutputStream(), true, StandardCharsets.UTF_8
+                    );
 
-                        if (fichiers != null) {
+                    String commande = in.readLine();
+                    if (commande == null) {
+                        continue;
+                    }
 
-                            for (File f : fichiers) {
-                                if (f.isFile()) {
-                                    out.println(f.getName());
+                    String[] parties = commande.split(":", 3);
+                    String action = parties[0].toUpperCase();
+
+                    switch (action) {
+                        case "INSCRIPTION" -> {
+                            if (parties.length < 3) {
+                                out.println("INSCRIPTION_ECHEC");
+                                break;
+                            }
+                            Conn conn = new Conn();
+                            boolean cree = conn.inscription(parties[1], parties[2]);
+                            out.println(cree ? "INSCRIPTION_OK" : "INSCRIPTION_ECHEC");
+                        }
+
+                        case "LOGIN" -> {
+                            if (parties.length < 3) {
+                                out.println("AUTH_ECHEC");
+                                break;
+                            }
+                            Subject subject = connexion(parties[1], parties[2]);
+                            if (subject == null) {
+                                out.println("AUTH_ECHEC");
+                                break;
+                            }
+                            out.println("AUTH_OK");
+
+                            Fichier fichier = new Fichier();
+                            Utilisateur utilisateur = subject.getPrincipals(Utilisateur.class)
+                                    .iterator()
+                                    .next();
+
+                            String userInput;
+                            while ((userInput = in.readLine()) != null) {
+                                String[] requete = userInput.split(":", 2);
+                                String methode = requete[0];
+
+                                switch (methode) {
+                                    case "LIST" -> {
+                                        File[] fichiers = fichier.list(utilisateur);
+                                        if (fichiers != null) {
+                                            for (File f : fichiers) {
+                                                if (f.isFile()) {
+                                                    out.println(f.getName());
+                                                }
+                                            }
+                                        }
+                                        out.println("FIN");
+                                    }
+
+                                    case "PUT" -> {
+                                        if (requete.length < 2 || requete[1].isBlank()) {
+                                            out.println("ERREUR: nom de fichier manquant");
+                                            break;
+                                        }
+                                        String nomFichier = Paths.get(requete[1]).getFileName().toString();
+                                        StringBuilder contenu = new StringBuilder();
+                                        String ligne;
+                                        while ((ligne = in.readLine()) != null && !"FIN_PUT".equals(ligne)) {
+                                            contenu.append(ligne).append('\n');
+                                        }
+                                        try {
+                                            fichier.enregistrer(
+                                                    contenu.toString().getBytes(StandardCharsets.UTF_8),
+                                                    nomFichier,
+                                                    utilisateur
+                                            );
+                                            out.println("OK");
+                                        } catch (IOException e) {
+                                            out.println("ERREUR: " + e.getMessage());
+                                        }
+                                    }
+
+                                    case "GET" -> {
+                                        if (requete.length < 2 || requete[1].isBlank()) {
+                                            out.println("ERREUR");
+                                            break;
+                                        }
+                                        String nomFichierGet = Paths.get(requete[1]).getFileName().toString();
+                                        File dossier = new File("utilisateur/" + utilisateur.getName());
+                                        File fichierCourant = new File(dossier, nomFichierGet);
+
+                                        if (!fichierCourant.exists() || !fichierCourant.isFile()) {
+                                            out.println("ERREUR");
+                                            break;
+                                        }
+
+                                        try (BufferedReader br = new BufferedReader(
+                                                new InputStreamReader(new FileInputStream(fichierCourant), StandardCharsets.UTF_8))) {
+                                            String ligneCourante;
+                                            while ((ligneCourante = br.readLine()) != null) {
+                                                out.println(ligneCourante);
+                                            }
+                                        }
+                                        out.println("FIN_GET");
+                                    }
+
+                                    case "DELETE" -> {
+                                        if (requete.length < 2 || requete[1].isBlank()) {
+                                            out.println("ERREUR: nom de fichier manquant");
+                                        } else {
+                                            String fichierSup = Paths.get(requete[1]).getFileName().toString();
+                                            fichier.supprimer(fichierSup, utilisateur);
+                                            out.println("OK");
+                                        }
+                                    }
+
+                                    default -> out.println("Commande inconnue");
                                 }
                             }
                         }
 
-                        out.println("FIN");
-
-                        break;
-                    case "PUT":
-                        String nomFichier = requete[1];
-                        StringBuilder contenu = new StringBuilder();
-                        String ligne;
-                        Fichier fichierPut = new Fichier();
-                        while ((ligne = in.readLine()) != null) {
-                            contenu.append(ligne).append('\n');
-
-                        }
-                        try {
-                            fichierPut.enregistrer(contenu.toString().getBytes(StandardCharsets.UTF_8), nomFichier, utilisateur);
-                            out.println("OK");
-                        } catch (IOException e) {
-                            out.println("ERREUR: " + e.getMessage());
-                        }
-                        break;
-                    case "GET":
-                        System.out.println("Demande de récupération de fichier");
-
-                        if (requete.length < 2 || requete[1].isBlank()) {
-                            out.println("ERREUR");
-                            break;
-                        }
-
-                        String nomFichierGet = Paths.get(requete[1]).getFileName().toString();
-
-                        File dossier = new File("utilisateur/" + utilisateur.getName());
-
-                        File fichierCourant = new File(dossier, nomFichierGet);
-                        if (!fichierCourant.exists() || !fichierCourant.isFile()) {
-                            out.println("ERREUR");
-                            break;
-                        }
-
-                        try (BufferedReader br = new BufferedReader(
-                                new InputStreamReader(new FileInputStream(fichierCourant), StandardCharsets.UTF_8))) {
-                            String ligneCourante;
-                            while ((ligneCourante = br.readLine()) != null) {
-                                out.println(ligneCourante);
-                            }
-                        }
-
-                        break;
-                    case "DELETE":
-                        if (requete.length > 1) {
-                            String FichierSup = requete[1];
-                            System.out.println(
-                                    "Demande de suppression : " + FichierSup
-                            );
-                            fichier.supprimer(FichierSup,utilisateur);
-                        }
-                        break;
-                    default:
-                        out.println("Commande inconnue");
+                        default -> out.println("Commande inconnue");
+                    }
+                } catch (Exception e) {
+                    System.err.println("Erreur avec un client : " + e.getMessage());
                 }
             }
-
-        } finally {
-            serverSocket.close();
         }
     }
 }
