@@ -5,12 +5,7 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.NoSuchPaddingException;
 import javax.crypto.SecretKey;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.PrintWriter;
-import java.io.FileReader;
-import java.io.FileWriter;
+import java.io.*;
 import java.net.Socket;
 
 import java.nio.charset.StandardCharsets;
@@ -120,6 +115,9 @@ public final class ClientTCP {
      * Inscrit un nouvel utilisateur sur le serveur
      */
     public String inscription() throws Exception {
+        if(!estFort(password)){
+            throw new Exception("le mot de passe n'est pas assez fort");
+        }
         server = new Socket("localhost", 4444);
         out = new PrintWriter(server.getOutputStream(), true, StandardCharsets.UTF_8);
         in = new BufferedReader(new InputStreamReader(server.getInputStream(), StandardCharsets.UTF_8));
@@ -162,23 +160,30 @@ public final class ClientTCP {
      * @param filename the file to get from the server
      * @throws Exception if the connection failed
      */
-    public void get(String filename) throws Exception {
+    public File get(String filename) throws Exception {
         var cipher = Cipher.getInstance("AES");
         cipher.init(Cipher.DECRYPT_MODE, key);
-
         out.println("GET:" + filename);
-        try (var fw = new FileWriter(filename)) {
-            String line;
-            while ((line = in.readLine()) != null && !"FIN_GET".equals(line)) {
-                if ("ERREUR".equals(line)) {
-                    System.out.println("Serveur : ERREUR");
-                    return;
-                }
+        String firstLine = in.readLine();
+        if (firstLine == null || "ERREUR".equals(firstLine)) {
+            System.out.println("Serveur : " + (firstLine == null ? "ERREUR" : firstLine));
+            return null;
+        }
+        File fichierLocal = new File(filename);
+        System.out.println("--- Contenu de " + filename + " ---");
+        try (var fw = new FileWriter(fichierLocal)) {
+            String line = firstLine;
+            while (line != null && !"FIN_GET".equals(line)) {
                 var result = cipher.doFinal(Base64.getDecoder().decode(line));
-                fw.write(new String(result, StandardCharsets.UTF_8) + System.lineSeparator());
+                String texteClair = new String(result, StandardCharsets.UTF_8);
+                System.out.println(texteClair);
+                fw.write(texteClair + System.lineSeparator());
+                line = in.readLine();
             }
         }
+        System.out.println("--------------------------------");
         System.out.println("Fichier récupéré et déchiffré : " + filename);
+        return fichierLocal;
     }
 
     /**
