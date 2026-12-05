@@ -5,6 +5,10 @@ import javax.security.auth.login.*;
 
 import java.io.*;
 import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Paths;
+import java.util.List;
+import java.util.Objects;
 
 public class Serveur {
 
@@ -36,6 +40,7 @@ public class Serveur {
                     }
                 }
             };
+
             Subject subject = new Subject();
 
             try {
@@ -53,19 +58,22 @@ public class Serveur {
                 out.println("AUTH_ECHEC");
                 return;
             }
+            Fichier fichier = new Fichier();
+            BufferedReader stdIn = new BufferedReader(new InputStreamReader((System.in)));
             String userInput = in.readLine();
-
-            if (userInput != null) {
+            Utilisateur utilisateur = (Utilisateur) subject
+                    .getPrincipals(Utilisateur.class)
+                    .iterator()
+                    .next();
+            while ((userInput = stdIn.readLine()) != null) {
                 String[] requete = userInput.split(":");
                 String methode = requete[0];
 
                 switch (methode) {
+
                     case "LIST":
-                        Fichier fichier = new Fichier();
-                        Utilisateur utilisateur = (Utilisateur) subject
-                                .getPrincipals(Utilisateur.class)
-                                .iterator()
-                                .next();
+
+
 
                         File[] fichiers = fichier.list(utilisateur);
 
@@ -82,17 +90,58 @@ public class Serveur {
 
                         break;
                     case "PUT":
-                        System.out.println("Demande d'envoi de fichier");
+                        String nomFichier = requete[1];
+                        StringBuilder contenu = new StringBuilder();
+                        String ligne;
+                        Fichier fichierPut = new Fichier();
+                        while ((ligne = in.readLine()) != null) {
+                            contenu.append(ligne).append('\n');
+                            if (contenu.length() > 14_000_000) {
+                                out.println("ERREUR: fichier trop volumineux");
+                                return;
+                            }
+                        }
+                        try {
+                            fichierPut.enregistrer(contenu.toString().getBytes(StandardCharsets.UTF_8), nomFichier, utilisateur);
+                            out.println("OK");
+                        } catch (IOException e) {
+                            out.println("ERREUR: " + e.getMessage());
+                        }
                         break;
                     case "GET":
                         System.out.println("Demande de récupération de fichier");
+
+                        if (requete.length < 2 || requete[1].isBlank()) {
+                            out.println("ERREUR");
+                            break;
+                        }
+
+                        String nomFichierGet = Paths.get(requete[1]).getFileName().toString();
+
+                        File dossier = new File("utilisateur/" + utilisateur.getName());
+
+                        File fichierCourant = new File(dossier, nomFichierGet);
+                        if (!fichierCourant.exists() || !fichierCourant.isFile()) {
+                            out.println("ERREUR");
+                            break;
+                        }
+
+                        try (BufferedReader br = new BufferedReader(
+                                new InputStreamReader(new FileInputStream(fichierCourant), StandardCharsets.UTF_8))) {
+                            String ligneCourante;
+                            while ((ligneCourante = br.readLine()) != null) {
+                                out.println(ligneCourante);
+                            }
+                        }
+
                         break;
                     case "DELETE":
                         if (requete.length > 1) {
-                            String nomFichier = requete[1];
+                            String FichierSup = requete[1];
                             System.out.println(
-                                    "Demande de suppression : " + nomFichier
+                                    "Demande de suppression : " + FichierSup
                             );
+                            fichier.supprimer(FichierSup,utilisateur);
                         }
                         break;
                     default:
