@@ -1,8 +1,6 @@
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
 
 public class Fichier implements FichierInterface {
     @Override
@@ -13,11 +11,49 @@ public class Fichier implements FichierInterface {
         return contenu;
 
     }
+    @Override
+    public boolean verifierTailleFichier(File fichier){
+        long tailleMax = 10 * 1024 * 1024;
+
+        if (fichier.length() > tailleMax) {
+            return false;
+        }
+        return true;
+    }
+
+
+
+    public byte[][] convertirFichiersVersBytes(File[] fichiers) throws IOException {
+
+        byte[][] contenus = new byte[fichiers.length][];
+
+        for (int i = 0; i < fichiers.length; i++) {
+            contenus[i] = Files.readAllBytes(fichiers[i].toPath());
+        }
+
+        return contenus;
+    }
 
     @Override
     public byte[] convertirFichierVersByte(File fichier) throws IOException {
         return Files.readAllBytes(fichier.toPath());
 
+    }
+
+    @Override
+    public File convertirBytesVersFichier(byte[] contenu, String nom, Utilisateur utilisateur) throws IOException {
+
+        File dossier = new File("utilisateur/" + utilisateur.getName());
+
+        if (!dossier.exists() && !dossier.mkdirs()) {
+            throw new IOException("Impossible de créer le dossier utilisateur");
+        }
+
+        File fichier = new File(dossier, nom);
+
+        Files.write(fichier.toPath(), contenu);
+
+        return fichier;
     }
 
 
@@ -38,9 +74,26 @@ public class Fichier implements FichierInterface {
     }
 
     @Override
-    public File supprimer(String nom, Utilisateur utilisateur) {
-        String nomUti = utilisateur.getName();
-        return null;
+    public File supprimer(String nom, Utilisateur utilisateur) throws IOException {
+
+        File dossier = new File("utilisateur/" + utilisateur.getName());
+
+        File fichier = new File(dossier, nom);
+
+        if (!fichier.exists()) {
+            throw new IOException("Le fichier n'existe pas");
+        }
+
+        if (!fichier.isFile()) {
+            throw new IOException("Ce n'est pas un fichier");
+        }
+
+        Files.delete(fichier.toPath());
+
+        return fichier;
     }
+
+
+
 
 }
