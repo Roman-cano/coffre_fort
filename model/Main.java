@@ -1,3 +1,4 @@
+package model;
 
 import javax.security.auth.Subject;
 import javax.security.auth.callback.*;
