@@ -33,6 +33,8 @@ public final class ClientTCP {
     /**
      * The AES encryption and decryption instance
      */
+
+
     private final Cipher cipher;
 
     /**
@@ -61,12 +63,14 @@ public final class ClientTCP {
     private String cipheredPassword;
 
     public ClientTCP(String name, String password, String cle)
+
             throws NoSuchAlgorithmException, NoSuchPaddingException,
             InvalidKeyException, IllegalBlockSizeException, BadPaddingException {
         if (cle != null) {
             byte[] keyBytes = Base64.getDecoder().decode(cle.trim());
             key = new javax.crypto.spec.SecretKeySpec(keyBytes, "AES");
         } else {
+            var kg = new KeyGenerator() ;
             kg = KeyGenerator.getInstance("AES");
             key = kg.generateKey();
         }
@@ -85,8 +89,6 @@ public final class ClientTCP {
         out = new PrintWriter(server.getOutputStream(), true, StandardCharsets.UTF_8);
         in = new BufferedReader(new InputStreamReader(server.getInputStream(), StandardCharsets.UTF_8));
         cipher.init(Cipher.ENCRYPT_MODE, key);
-        cipheredPassword = Base64.getEncoder()
-                .encodeToString(cipher.doFinal(password.getBytes(StandardCharsets.UTF_8)));
 
         out.println("LOGIN:" + username + ":" + cipheredPassword);
     }
@@ -246,7 +248,7 @@ public final class ClientTCP {
         ClientTCP client;
 
         if ("INSCRIPTION".equals(action)) {
-            client = new ClientTCP(pseudo, mdp);
+            client = new ClientTCP(pseudo, mdp,null);
             System.out.println("Serveur : " + client.inscription());
             return;
         } else if ("CONNEXION".equals(action)) {
