@@ -24,10 +24,6 @@ import java.util.Scanner;
  * This class handles all server interactions to store encrypted files in a distant safe
  */
 public final class ClientTCP {
-    /**
-     * An AES key generator for the encryption
-     */
-    private final KeyGenerator kg;
 
     /**
      * The AES key from the generator
@@ -60,43 +56,23 @@ public final class ClientTCP {
     private String username;
 
     /**
-     * The client's password
-     */
-    private String password;
-
-    /**
      * The client's password (ciphered)
      */
     private String cipheredPassword;
 
-    public ClientTCP(String name, String password) throws NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException, IllegalBlockSizeException, BadPaddingException {
-        kg = KeyGenerator.getInstance("AES");
-        key = kg.generateKey();
-        cipher = Cipher.getInstance("AES");
-        username = name;
-        this.password = password;
-        cipher.init(Cipher.ENCRYPT_MODE, key);
-
-        cipheredPassword = Base64.getEncoder()
-                .encodeToString(cipher.doFinal(password.getBytes(StandardCharsets.UTF_8)));
-    }
-
-    public ClientTCP(String name, String password, String clee)
+    public ClientTCP(String name, String password, String cle)
             throws NoSuchAlgorithmException, NoSuchPaddingException,
             InvalidKeyException, IllegalBlockSizeException, BadPaddingException {
-
-        kg = null;
-
-        byte[] keyBytes = Base64.getDecoder().decode(clee.trim());
-        key = new javax.crypto.spec.SecretKeySpec(keyBytes, "AES");
-
-        cipher = Cipher.getInstance("AES");
-
+        if (cle != null) {
+            byte[] keyBytes = Base64.getDecoder().decode(cle.trim());
+            key = new javax.crypto.spec.SecretKeySpec(keyBytes, "AES");
+        } else {
+            kg = KeyGenerator.getInstance("AES");
+            key = kg.generateKey();
+        }
         username = name;
-        this.password = password;
-
+        cipher = Cipher.getInstance("AES");
         cipher.init(Cipher.ENCRYPT_MODE, key);
-
         cipheredPassword = Base64.getEncoder()
                 .encodeToString(cipher.doFinal(password.getBytes(StandardCharsets.UTF_8)));
     }
