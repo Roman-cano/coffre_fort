@@ -130,11 +130,22 @@ public final class ClientTCP {
      */
     public boolean inscription() throws Exception {
         server = creerSocketTLS();
-        JOptionPane.showMessageDialog(null,"Clé AES (Base64) : " + Base64.getEncoder().encodeToString(key.getEncoded()));
+        out = new PrintWriter(
+                server.getOutputStream(), true, StandardCharsets.UTF_8
+        );
+        in = new BufferedReader(
+                new InputStreamReader(
+                        server.getInputStream(), StandardCharsets.UTF_8
+                )
+        );
+        JOptionPane.showMessageDialog(null,
+                "Clé AES (Base64) : " +
+                        Base64.getEncoder().encodeToString(key.getEncoded()));
         out.println("INSCRIPTION:" + username + ":" + cipheredPassword);
-        var reponse = in.readLine();
+        System.out.println(Base64.getEncoder().encodeToString(key.getEncoded()));
+        String reponse = in.readLine();
         close();
-        return reponse.equalsIgnoreCase("INSCRIPTION_OK");
+        return reponse != null && reponse.equalsIgnoreCase("INSCRIPTION_OK");
     }
 
     /**

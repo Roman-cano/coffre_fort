@@ -17,7 +17,13 @@ public class Conn {
 
     private static final int ITERATIONS = 65536;
     private static final int LONGUEUR_CLE = 256;
-
+    /**
+     * Inscrit un utilisateur si son pseudo est disponible et son mot de passe valide.
+     * @param pseudo pseudo de l'utilisateur
+     * @param mdp mot de passe
+     * @return true si l'inscription réussit, false sinon
+     * @throws Exception en cas d'erreur lors de l'inscription
+     */
     public boolean inscription(String pseudo, String mdp) throws Exception {
         if (!estPresent(pseudo) && estFort(mdp)) {
             SecureRandom random = new SecureRandom();
@@ -40,7 +46,12 @@ public class Conn {
         }
     return false;
     }
-
+    /**
+     * Vérifie les identifiants d'un utilisateur.
+     * @param pseudo pseudo de l'utilisateur
+     * @param mdp mot de passe
+     * @return true si les identifiants sont corrects, false sinon
+     */
     public boolean connexion(String pseudo, String mdp) {
         Path cheminFichier = Path.of("utilisateurs.txt");
         if (!Files.exists(cheminFichier)) {
@@ -68,7 +79,12 @@ public class Conn {
 
         return false;
     }
-
+    /**
+     * Vérifie si un pseudo existe déjà.
+     * @param pseudo pseudo à rechercher
+     * @return true si le pseudo existe, false sinon
+     * @throws IOException en cas d'erreur de lecture
+     */
     public boolean estPresent(String pseudo) throws IOException {
         Path cheminFichier = Path.of("utilisateurs.txt");
         if (!Files.exists(cheminFichier)) {
@@ -84,14 +100,24 @@ public class Conn {
         }
         return false;
     }
-
+    /**
+     * Génère le hash d'un mot de passe avec un sel.
+     * @param mdp mot de passe à hacher
+     * @param sel sel utilisé
+     * @return hash encodé en Base64
+     * @throws Exception en cas d'erreur de hachage
+     */
     private String hacherMotDePasse(String mdp, byte[] sel) throws Exception {
         KeySpec spec = new PBEKeySpec(mdp.toCharArray(), sel, ITERATIONS, LONGUEUR_CLE);
         SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
         byte[] hash = factory.generateSecret(spec).getEncoded();
         return Base64.getEncoder().encodeToString(hash);
     }
-
+    /**
+     * Vérifie la robustesse d'un mot de passe.
+     * @param mdp mot de passe à vérifier
+     * @return true si le mot de passe respecte les critères de sécurité
+     */
     public boolean estFort(String mdp) {
         if (mdp == null || mdp.length() < 12) {
             return false;

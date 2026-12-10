@@ -67,13 +67,22 @@ public class App extends JFrame {
                 try {
                     user = new ClientTCP(username, pw, null);
                     if (user.inscription()) {
-                        showSafePage();
+                        if (user.connect()) {
+                            showSafePage();
+                        } else {
+                            JOptionPane.showMessageDialog(null,
+                                    "Inscription réussie, mais connexion impossible.");
+                        }
                     } else {
-                        JOptionPane.showMessageDialog(null, "L'un des champs renseignés est incorrect.");
+                        JOptionPane.showMessageDialog(null,
+                                "L'inscription a échoué.");
                     }
                 } catch (Exception e2) {
-                    JOptionPane.showMessageDialog(null, "Nous sommes désolés mais une erreur est survenue, veuillez réessayer.");
-                }
+                e2.printStackTrace();
+
+                JOptionPane.showMessageDialog(null,
+                        "Erreur : " + e2.getMessage());
+            }
             }
         });
 
@@ -96,7 +105,11 @@ public class App extends JFrame {
                 try {
                     user.put(filepath);
                 } catch (Exception e1) {
-                    JOptionPane.showMessageDialog(null, "Une erreur est survenue, veuillez réessayer.");
+                    e1.printStackTrace();
+
+                    JOptionPane.showMessageDialog(null,
+                            "Erreur : " + e1.getClass().getSimpleName()
+                                    + "\n" + e1.getMessage());
                 }
             }
         });
