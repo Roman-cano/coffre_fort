@@ -1,4 +1,7 @@
 package model;
+import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLServerSocketFactory;
+import javax.net.ssl.SSLSocket;
 import javax.security.auth.Subject;
 import javax.security.auth.callback.Callback;
 import javax.security.auth.callback.CallbackHandler;
@@ -15,8 +18,6 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
-import java.net.ServerSocket;
-import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
 import java.util.Map;
@@ -70,13 +71,20 @@ public class Serveur {
     }
 
     public static void main(String[] args) throws IOException {
-        try (ServerSocket serverSocket = new ServerSocket(4444)) {
+        System.setProperty("javax.net.ssl.keyStore", "serveur.p12");
+        System.setProperty("javax.net.ssl.keyStorePassword", "motdepasse123");
+        SSLServerSocketFactory sslFactory = (SSLServerSocketFactory) SSLServerSocketFactory.getDefault();
+        try (SSLServerSocket serverSocket = (SSLServerSocket) sslFactory.createServerSocket(4444)) {
             System.out.println("Serveur en attente de connexion...");
 
             while (true) {
-                try (Socket clientSocket = serverSocket.accept()) {
-                    System.out.println("Client connecté !");
+                try (SSLSocket clientSocket = (SSLSocket) serverSocket.accept()) {
 
+                    System.out.println("Client connecté !");
+                    clientSocket.startHandshake();
+                    System.out.println("Protocole : " + clientSocket.getSession().getProtocol());
+                    System.out.println("Chiffrement : " + clientSocket.getSession().getCipherSuite());
+                    System.out.println("Tunnel valide : " + clientSocket.getSession().isValid());
                     BufferedReader in = new BufferedReader(
                             new InputStreamReader(clientSocket.getInputStream(), StandardCharsets.UTF_8)
                     );

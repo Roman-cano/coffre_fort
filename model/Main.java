@@ -35,7 +35,7 @@ public class Main {
         };
 
         // Tests JAAS
-        Utilisateur utilisateur =  testerConnexion(config,"Enzo","MonSuperMdp1!");
+        Utilisateur utilisateur =  testerConnexion(config,"Natalia","MonSuperMdp1!");
         testerEchecAuthentification(config);
 
         // Tests de gestion des fichiers

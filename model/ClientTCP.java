@@ -6,9 +6,9 @@ import javax.crypto.IllegalBlockSizeException;
 import javax.crypto.KeyGenerator;
 import javax.crypto.NoSuchPaddingException;
 import javax.crypto.SecretKey;
-
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
 import java.io.*;
-import java.net.Socket;
 
 import java.nio.charset.StandardCharsets;
 
@@ -24,10 +24,6 @@ import java.util.Scanner;
  * This class handles all server interactions to store encrypted files in a distant safe
  */
 public final class ClientTCP {
-    /**
-     * An AES key generator for the encryption
-     */
-    private final KeyGenerator kg;
 
     /**
      * The AES key from the generator
@@ -37,12 +33,14 @@ public final class ClientTCP {
     /**
      * The AES encryption and decryption instance
      */
+
+
     private final Cipher cipher;
 
     /**
      * The server to connect to
      */
-    private Socket server;
+    private SSLSocket server;
 
     /**
      * The output that sends to the server
@@ -60,57 +58,48 @@ public final class ClientTCP {
     private String username;
 
     /**
-     * The client's password
-     */
-    private String password;
-
-    /**
      * The client's password (ciphered)
      */
     private String cipheredPassword;
 
-    public ClientTCP(String name, String password) throws NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException, IllegalBlockSizeException, BadPaddingException {
-        kg = KeyGenerator.getInstance("AES");
-        key = kg.generateKey();
-        cipher = Cipher.getInstance("AES");
-        username = name;
-        this.password = password;
-        cipher.init(Cipher.ENCRYPT_MODE, key);
+    public ClientTCP(String name, String password, String cle)
 
+            throws NoSuchAlgorithmException, NoSuchPaddingException,
+            InvalidKeyException, IllegalBlockSizeException, BadPaddingException {
+        if (cle != null) {
+            byte[] keyBytes = Base64.getDecoder().decode(cle.trim());
+            key = new javax.crypto.spec.SecretKeySpec(keyBytes, "AES");
+        } else {
+            KeyGenerator kg;
+            kg = KeyGenerator.getInstance("AES");
+            key = kg.generateKey();
+        }
+        username = name;
+        cipher = Cipher.getInstance("AES");
+        cipher.init(Cipher.ENCRYPT_MODE, key);
         cipheredPassword = Base64.getEncoder()
                 .encodeToString(cipher.doFinal(password.getBytes(StandardCharsets.UTF_8)));
     }
 
-    public ClientTCP(String name, String password, String clee)
-            throws NoSuchAlgorithmException, NoSuchPaddingException,
-            InvalidKeyException, IllegalBlockSizeException, BadPaddingException {
+    private SSLSocket creerSocketTLS() throws IOException {
+        System.setProperty("javax.net.ssl.trustStore", "serveur.p12");
+        System.setProperty("javax.net.ssl.trustStorePassword", "motdepasse123");
 
-        kg = null;
-
-        byte[] keyBytes = Base64.getDecoder().decode(clee.trim());
-        key = new javax.crypto.spec.SecretKeySpec(keyBytes, "AES");
-
-        cipher = Cipher.getInstance("AES");
-
-        username = name;
-        this.password = password;
-
-        cipher.init(Cipher.ENCRYPT_MODE, key);
-
-        cipheredPassword = Base64.getEncoder()
-                .encodeToString(cipher.doFinal(password.getBytes(StandardCharsets.UTF_8)));
+        SSLSocketFactory factory = (SSLSocketFactory) SSLSocketFactory.getDefault();
+        SSLSocket socket = (SSLSocket) factory.createSocket("localhost", 4444);
+        socket.setEnabledProtocols(new String[]{"TLSv1.3", "TLSv1.2"});
+        socket.startHandshake();
+        return socket;
     }
 
     /**
      * Établit la connexion au serveur via un couple username/password
      */
     public void connect() throws Exception {
-        server = new Socket("localhost", 4444);
+        server = creerSocketTLS();
         out = new PrintWriter(server.getOutputStream(), true, StandardCharsets.UTF_8);
         in = new BufferedReader(new InputStreamReader(server.getInputStream(), StandardCharsets.UTF_8));
         cipher.init(Cipher.ENCRYPT_MODE, key);
-        cipheredPassword = Base64.getEncoder()
-                .encodeToString(cipher.doFinal(password.getBytes(StandardCharsets.UTF_8)));
 
         out.println("LOGIN:" + username + ":" + cipheredPassword);
     }
@@ -118,11 +107,11 @@ public final class ClientTCP {
     /**
      * Inscrit un nouvel utilisateur sur le serveur
      */
-    public String inscription() throws Exception {
+    public String inscription(String password) throws Exception {
         if(!estFort(password)){
             throw new Exception("le mot de passe n'est pas assez fort");
         }
-        server = new Socket("localhost", 4444);
+        server = creerSocketTLS();
         out = new PrintWriter(server.getOutputStream(), true, StandardCharsets.UTF_8);
         in = new BufferedReader(new InputStreamReader(server.getInputStream(), StandardCharsets.UTF_8));
         cipher.init(Cipher.ENCRYPT_MODE, key);
@@ -270,9 +259,8 @@ public final class ClientTCP {
         ClientTCP client;
 
         if ("INSCRIPTION".equals(action)) {
-            client = new ClientTCP(pseudo, mdp);
-            System.out.println("Serveur : " + client.inscription());
-            return;
+            client = new ClientTCP(pseudo, mdp,null);
+            System.out.println("Serveur : " + client.inscription(mdp));
         } else if ("CONNEXION".equals(action)) {
             System.out.print("Clé AES (Base64) : ");
             String cle = scanner.nextLine().trim();
@@ -284,8 +272,7 @@ public final class ClientTCP {
             System.out.println("Serveur : " + statut);
 
             if (!"AUTH_OK".equals(statut)) {
-                client.close();
-                return;
+
             }
         } else {
             System.out.println("Action inconnue.");
