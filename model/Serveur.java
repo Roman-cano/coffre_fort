@@ -21,9 +21,15 @@ import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
 import java.util.Map;
-
+/**
+ * Serveur sécurisé permettant l'inscription, l'authentification
+ * et la gestion des fichiers des utilisateurs via une connexion SSL.
+ */
 public class Serveur {
-
+    /**
+     * Configuration JAAS utilisée pour authentifier les utilisateurs
+     * avec le LoginModule.
+     */
     private static final Configuration JAAS_CONFIG = new Configuration() {
         @Override
         public AppConfigurationEntry[] getAppConfigurationEntry(String name) {
@@ -38,8 +44,10 @@ public class Serveur {
     };
 
     /**
-     * Authentifie un utilisateur via JAAS (LoginContext -> LoginModule -> Conn).
-     * Retourne le Subject authentifié si succès, sinon null.
+     * Authentifie un utilisateur à l'aide de JAAS.
+     * @param pseudo pseudonyme de l'utilisateur
+     * @param motDePasse mot de passe de l'utilisateur
+     * @return Subject authentifié ou null si l'authentification échoue
      */
     private static Subject connexion(String pseudo, String motDePasse) {
         if (pseudo == null || motDePasse == null) {
@@ -69,7 +77,14 @@ public class Serveur {
             return null;
         }
     }
-
+    /**
+     * Démarre le serveur SSL sur le port 4444.
+     * Gère les inscriptions, les connexions et les commandes
+     * de gestion des fichiers des utilisateurs.
+     * @param args arguments de lancement
+     * @throws IOException en cas d'erreur lors du démarrage du serveur
+     *                     ou de la création de la socket SSL
+     */
     public static void main(String[] args) throws IOException {
         System.setProperty("javax.net.ssl.keyStore", "serveur.p12");
         System.setProperty("javax.net.ssl.keyStorePassword", "motdepasse123");

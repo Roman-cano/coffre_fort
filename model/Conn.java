@@ -12,10 +12,14 @@ import java.security.SecureRandom;
 import java.security.spec.KeySpec;
 import java.util.Base64;
 import java.util.List;
-
+/**
+ * Gère l'inscription et l'authentification des utilisateurs.
+ * Les mots de passe sont stockés sous forme de hash avec un sel aléatoire.
+ */
 public class Conn {
-
+    /** Nombre d'itérations de PBKDF2. */
     private static final int ITERATIONS = 65536;
+    /** Longueur du hash en bits. */
     private static final int LONGUEUR_CLE = 256;
     /**
      * Inscrit un utilisateur si son pseudo est disponible et son mot de passe valide.

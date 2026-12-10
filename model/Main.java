@@ -18,7 +18,7 @@ public class Main {
         Conn auth = new Conn();
 
         auth.inscription("roman", "MonSuperMdp1!");
-        auth.inscription("Natalia", "MonSuperMdp1!");
+        auth.inscription("Natalia", "   ");
 
         // Configuration JAAS
         Configuration config = new Configuration() {
