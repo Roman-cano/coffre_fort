@@ -6,7 +6,6 @@ import java.awt.GridLayout;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.io.File;
 import java.util.ArrayList;
 
 import javax.swing.Box;
@@ -219,6 +218,11 @@ public class App extends JFrame {
         setVisible(true);
     }
 
+    /**
+     * Displays a file's content in the fileArea
+     * @param lines the lines of the file
+     * @param filename the name of the file
+     */
     private void displayFile(ArrayList<String> lines, String filename) {
         if (lines == null || lines.isEmpty()) {
             fileArea.setText("Aucun fichier dans votre coffre-fort.");
@@ -234,8 +238,8 @@ public class App extends JFrame {
     }
     
     /**
-     * Affiche la liste des fichiers dans la zone centrale de safePage.
-     * Si la liste est null ou vide, affiche un message d'attente.
+     * Displays a list of files names
+     * @param files the names of the files
      */
     private void displayFileList(ArrayList<String> files) {
         if (files == null || files.isEmpty()) {
@@ -251,11 +255,18 @@ public class App extends JFrame {
         fileArea.setCaretPosition(0); // remonte en haut
     }
 
+    /**
+     * Shows the query page on the app
+     */
     private void showSafePage() {
         contentPanel.addTab("Votre coffre-fort", safePage);
         contentPanel.setSelectedComponent(safePage);
     }
 
+    
+    /**
+     * Disconnects the user and goes back to the login tab
+     */
     private void refresh() {
         contentPanel.setSelectedComponent(loginPage);
         contentPanel.removeTabAt(1);
