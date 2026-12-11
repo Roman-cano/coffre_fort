@@ -3,8 +3,10 @@ package graphic;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.util.ArrayList;
 
 import javax.swing.Box;
 import javax.swing.JButton;
@@ -12,7 +14,9 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 
@@ -26,6 +30,7 @@ public class App extends JFrame {
     private JPanel loginPage, safePage;
     private JTextField idField, pwField, keyField;
     private JLabel idLabel, pwLabel, keyLabel;
+    private JTextArea fileArea; // <-- nouveau : zone d'affichage des fichiers
 
     public App() {
         super("Coffre-fort numérique");
@@ -33,7 +38,7 @@ public class App extends JFrame {
         contentPanel = new JTabbedPane();
         getContentPane().add(contentPanel);
 
-        // Onglet de connexion
+        // --- Onglet de connexion (inchangé) ---
         loginPage = new JPanel(new GridLayout(0, 2, 0, 0));
         contentPanel.addTab("Connexion", loginPage);
 
@@ -123,9 +128,12 @@ public class App extends JFrame {
         loginPage.add(login);
         loginPage.add(signup);
 
-        // Onglet de requêtes
+        // --- Onglet du coffre-fort (restructuré) ---
         safePage = new JPanel(new BorderLayout());
-        safePage.add(new JLabel("Bienvenue dans votre coffre-fort numérique !"), BorderLayout.NORTH);
+
+        // En-tête : titre + boutons d'action regroupés au NORTH
+        JPanel topPanel = new JPanel(new BorderLayout());
+        topPanel.add(new JLabel("Bienvenue dans votre coffre-fort numérique !"), BorderLayout.NORTH);
 
         JPanel actionPanel = new JPanel(new FlowLayout());
 
@@ -133,16 +141,12 @@ public class App extends JFrame {
         put.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                // Ouverture de la modale de navigation
                 FileBrowserDialog browser = new FileBrowserDialog(App.this);
                 String filepath = browser.showAndSelect();
-
                 if (filepath == null) return;
-
                 try {
                     user.put(filepath);
-                    JOptionPane.showMessageDialog(App.this,
-                        "Fichier stocké avec succès :\n" + filepath);
+                    JOptionPane.showMessageDialog(App.this, "Fichier stocké avec succès :\n" + filepath);
                 } catch (Exception e1) {
                     JOptionPane.showMessageDialog(App.this,
                         "Erreur : " + e1.getClass().getSimpleName() + "\n" + e1.getMessage());
@@ -169,9 +173,10 @@ public class App extends JFrame {
             @Override
             public void actionPerformed(ActionEvent e) {
                 try {
-                    user.list();
+                    ArrayList<String> files = user.list();
+                    displayFileList(files);
                 } catch (Exception e1) {
-                    JOptionPane.showMessageDialog(null, "Une erreur est survenue, veuillez réessayer.");
+                    JOptionPane.showMessageDialog(App.this, "Une erreur est survenue, veuillez réessayer.");
                 }
             }
         });
@@ -184,6 +189,7 @@ public class App extends JFrame {
                 if (filename == null) return;
                 try {
                     user.delete(filename);
+                    displayFileList(null); // vide l'affichage après suppression
                 } catch (Exception e1) {
                     JOptionPane.showMessageDialog(null, "Une erreur est survenue, veuillez réessayer.");
                 }
@@ -194,12 +200,40 @@ public class App extends JFrame {
         actionPanel.add(get);
         actionPanel.add(list);
         actionPanel.add(delete);
-        safePage.add(actionPanel, BorderLayout.CENTER);
+        topPanel.add(actionPanel, BorderLayout.SOUTH);
+
+        safePage.add(topPanel, BorderLayout.NORTH);
+
+        // Zone d'affichage des fichiers (lecture seule, défilable) au CENTER
+        fileArea = new JTextArea();
+        fileArea.setEditable(false);
+        fileArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        fileArea.setLineWrap(true);
+        fileArea.setWrapStyleWord(true);
+        safePage.add(new JScrollPane(fileArea), BorderLayout.CENTER);
 
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
         setSize(800, 600);
         setVisible(true);
+    }
+
+    /**
+     * Affiche la liste des fichiers dans la zone centrale de safePage.
+     * Si la liste est null ou vide, affiche un message d'attente.
+     */
+    private void displayFileList(ArrayList<String> files) {
+        if (files == null || files.isEmpty()) {
+            fileArea.setText("Aucun fichier dans votre coffre-fort.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("Fichiers stockés (").append(files.size()).append(") :\n\n");
+        for (String name : files) {
+            sb.append("  • ").append(name).append("\n");
+        }
+        fileArea.setText(sb.toString());
+        fileArea.setCaretPosition(0); // remonte en haut
     }
 
     private void showSafePage() {

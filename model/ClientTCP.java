@@ -8,8 +8,17 @@ import javax.crypto.NoSuchPaddingException;
 import javax.crypto.SecretKey;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JTextField;
 
+import java.awt.Toolkit;
+
+import java.awt.datatransfer.StringSelection;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.io.*;
 
 import java.nio.charset.StandardCharsets;
@@ -19,9 +28,7 @@ import java.security.NoSuchAlgorithmException;
 
 import java.util.ArrayList;
 import java.util.Base64;
-import java.util.List;
 import java.util.Scanner;
-import java.util.TreeSet;
 
 /**
  * This class handles all server interactions to store encrypted files in a distant safe
@@ -138,9 +145,28 @@ public final class ClientTCP {
                         server.getInputStream(), StandardCharsets.UTF_8
                 )
         );
-        JOptionPane.showMessageDialog(null,
-                "Clé AES (Base64) : " +
-                        Base64.getEncoder().encodeToString(key.getEncoded()));
+        String keyText = Base64.getEncoder().encodeToString(key.getEncoded());
+
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+
+        JTextField keyField = new JTextField(keyText);
+        keyField.setEditable(false);
+        keyField.selectAll();
+        panel.add(keyField);
+
+        JButton copyBtn = new JButton("Copier");
+        copyBtn.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                StringSelection selection = new StringSelection(keyText);
+                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(selection, null);
+                copyBtn.setText("Copié !");
+            }
+        });
+        panel.add(copyBtn);
+
+        JOptionPane.showMessageDialog(null, panel, "Clé AES (Base64)", JOptionPane.INFORMATION_MESSAGE);
         out.println("INSCRIPTION:" + username + ":" + cipheredPassword);
         System.out.println(Base64.getEncoder().encodeToString(key.getEncoded()));
         String reponse = in.readLine();
