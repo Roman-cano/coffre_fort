@@ -193,15 +193,24 @@ public class Serveur {
                                         out.println("FIN_GET");
                                     }
 
+
                                     case "DELETE" -> {
                                         if (requete.length < 2 || requete[1].isBlank()) {
                                             out.println("ERREUR: nom de fichier manquant");
                                         } else {
-                                            String fichierSup = Paths.get(requete[1]).getFileName().toString();
-                                            fichier.supprimer(fichierSup, utilisateur);
-                                            out.println("OK");
+                                            try {
+                                                String fichierSup = Paths.get(requete[1])
+                                                        .getFileName().toString();
+
+                                                fichier.supprimer(fichierSup, utilisateur);
+                                                out.println("OK");
+
+                                            } catch (IOException e) {
+                                                out.println("ERREUR: " + e.getMessage());
+                                            }
                                         }
                                     }
+
 
                                     default -> out.println("Commande inconnue");
                                 }

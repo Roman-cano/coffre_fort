@@ -24,7 +24,7 @@ import javax.swing.SwingConstants;
  * Modale de navigation dans le système de fichiers.
  * Permet à l'utilisateur de parcourir les dossiers et sélectionner un fichier.
  */
-public class FileBrowserDialog extends JDialog {
+public class    FileBrowserDialog extends JDialog {
 
     private File currentDirectory;
     private String selectedFilePath;
