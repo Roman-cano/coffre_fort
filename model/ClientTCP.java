@@ -8,6 +8,17 @@ import javax.crypto.NoSuchPaddingException;
 import javax.crypto.SecretKey;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JTextField;
+
+import java.awt.Toolkit;
+
+import java.awt.datatransfer.StringSelection;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.io.*;
 
 import java.nio.charset.StandardCharsets;
@@ -17,14 +28,13 @@ import java.security.NoSuchAlgorithmException;
 
 import java.util.ArrayList;
 import java.util.Base64;
-import java.util.List;
 import java.util.Scanner;
 
 /**
  * This class handles all server interactions to store encrypted files in a distant safe
  */
 public final class ClientTCP {
-
+	
     /**
      * The AES key from the generator
      */
@@ -33,8 +43,6 @@ public final class ClientTCP {
     /**
      * The AES encryption and decryption instance
      */
-
-
     private final Cipher cipher;
 
     /**
@@ -62,6 +70,17 @@ public final class ClientTCP {
      */
     private String cipheredPassword;
 
+    /**
+     * Sole constructor because there's no reason to have more
+     * @param name The username of the client
+     * @param password The password of the client
+     * @param cle Can be null for a new client, must be given by the client otherwise
+     * @throws NoSuchAlgorithmException
+     * @throws NoSuchPaddingException
+     * @throws InvalidKeyException
+     * @throws IllegalBlockSizeException
+     * @throws BadPaddingException
+     */
     public ClientTCP(String name, String password, String cle)
 
             throws NoSuchAlgorithmException, NoSuchPaddingException,
@@ -81,10 +100,14 @@ public final class ClientTCP {
                 .encodeToString(cipher.doFinal(password.getBytes(StandardCharsets.UTF_8)));
     }
 
+    /**
+     * Creates the TLS tunnel to secure the exchange threads with the server
+     * @return A socket secured with TLS
+     * @throws IOException
+     */
     private SSLSocket creerSocketTLS() throws IOException {
         System.setProperty("javax.net.ssl.trustStore", "serveur.p12");
         System.setProperty("javax.net.ssl.trustStorePassword", "motdepasse123");
-
         SSLSocketFactory factory = (SSLSocketFactory) SSLSocketFactory.getDefault();
         SSLSocket socket = (SSLSocket) factory.createSocket("localhost", 4444);
         socket.setEnabledProtocols(new String[]{"TLSv1.3", "TLSv1.2"});
@@ -93,36 +116,62 @@ public final class ClientTCP {
     }
 
     /**
-     * Établit la connexion au serveur via un couple username/password
+     * Creates a connection between the client and a server through username/password exchange
+     * @return true if the connection was successful ,false otherwise
+     * @throws Exception
      */
-    public void connect() throws Exception {
+    public boolean connect() throws Exception {
         server = creerSocketTLS();
         out = new PrintWriter(server.getOutputStream(), true, StandardCharsets.UTF_8);
         in = new BufferedReader(new InputStreamReader(server.getInputStream(), StandardCharsets.UTF_8));
         cipher.init(Cipher.ENCRYPT_MODE, key);
-
         out.println("LOGIN:" + username + ":" + cipheredPassword);
+        var answer = in.readLine();
+        return answer.equalsIgnoreCase("AUTH_OK");
     }
 
     /**
-     * Inscrit un nouvel utilisateur sur le serveur
+     * Adds a new user to the server
+     * @return True if the inscription was successful, false otherwise
+     * @throws Exception
      */
-    public String inscription(String password) throws Exception {
-        if(!estFort(password)){
-            throw new Exception("le mot de passe n'est pas assez fort");
-        }
+    public boolean inscription() throws Exception {
         server = creerSocketTLS();
-        out = new PrintWriter(server.getOutputStream(), true, StandardCharsets.UTF_8);
-        in = new BufferedReader(new InputStreamReader(server.getInputStream(), StandardCharsets.UTF_8));
-        cipher.init(Cipher.ENCRYPT_MODE, key);
-        cipheredPassword = Base64.getEncoder()
-                .encodeToString(cipher.doFinal(password.getBytes(StandardCharsets.UTF_8)));
-        System.out.println("Clé AES (Base64) : " + Base64.getEncoder().encodeToString(key.getEncoded()));
-        out.println("INSCRIPTION:" + username + ":" + cipheredPassword);
+        out = new PrintWriter(
+                server.getOutputStream(), true, StandardCharsets.UTF_8
+        );
+        in = new BufferedReader(
+                new InputStreamReader(
+                        server.getInputStream(), StandardCharsets.UTF_8
+                )
+        );
+        String keyText = Base64.getEncoder().encodeToString(key.getEncoded());
 
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+
+        JTextField keyField = new JTextField(keyText);
+        keyField.setEditable(false);
+        keyField.selectAll();
+        panel.add(keyField);
+
+        JButton copyBtn = new JButton("Copier");
+        copyBtn.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                StringSelection selection = new StringSelection(keyText);
+                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(selection, null);
+                copyBtn.setText("Copié !");
+            }
+        });
+        panel.add(copyBtn);
+
+        JOptionPane.showMessageDialog(null, panel, "Clé AES (Base64)", JOptionPane.INFORMATION_MESSAGE);
+        out.println("INSCRIPTION:" + username + ":" + cipheredPassword);
+        System.out.println(Base64.getEncoder().encodeToString(key.getEncoded()));
         String reponse = in.readLine();
         close();
-        return reponse;
+        return reponse != null && reponse.equalsIgnoreCase("INSCRIPTION_OK");
     }
 
     /**
@@ -151,9 +200,10 @@ public final class ClientTCP {
     /**
      * Asks the server to send the file then decrypts it
      * @param filename the file to get from the server
+     * @return A list of all the lines
      * @throws Exception if the connection failed
      */
-    public File get(String filename) throws Exception {
+    public ArrayList<String> get(String filename) throws Exception {
         var cipher = Cipher.getInstance("AES");
         cipher.init(Cipher.DECRYPT_MODE, key);
         out.println("GET:" + filename);
@@ -162,28 +212,27 @@ public final class ClientTCP {
             System.out.println("Serveur : " + (firstLine == null ? "ERREUR" : firstLine));
             return null;
         }
-        File fichierLocal = new File(filename);
+        var lines = new ArrayList<String>();
         System.out.println("--- Contenu de " + filename + " ---");
-        try (var fw = new FileWriter(fichierLocal)) {
-            String line = firstLine;
-            while (line != null && !"FIN_GET".equals(line)) {
-                var result = cipher.doFinal(Base64.getDecoder().decode(line));
-                String texteClair = new String(result, StandardCharsets.UTF_8);
-                System.out.println(texteClair);
-                fw.write(texteClair + System.lineSeparator());
-                line = in.readLine();
-            }
+        String line = firstLine;
+        while (line != null && !"FIN_GET".equals(line)) {
+            var result = cipher.doFinal(Base64.getDecoder().decode(line));
+            String texteClair = new String(result, StandardCharsets.UTF_8);
+            lines.add(texteClair + System.lineSeparator());
+            line = in.readLine();
         }
+        
         System.out.println("--------------------------------");
         System.out.println("Fichier récupéré et déchiffré : " + filename);
-        return fichierLocal;
+        return lines;
     }
 
     /**
      * Asks the server to send a list of all the names of the files stored on the server
-     * @throws Exception if the connection failed
+     * @return The list of all the names
+     * @throws Exception
      */
-    public List<String> list() throws Exception {
+    public ArrayList<String> list() throws Exception {
         ArrayList<String> fichier = new ArrayList<>();
         out.println("LIST:");
         String line;
@@ -205,9 +254,9 @@ public final class ClientTCP {
         System.out.println("Serveur : " + reponse);
     }
 
-    /**
-     * Ends the connection with the server
-     */
+   /**
+    * Ends the connection with the server
+    */
     private void close() {
         try {
             if (in != null) in.close();
@@ -216,34 +265,10 @@ public final class ClientTCP {
         } catch (IOException ignored) {}
     }
 
-    private boolean estFort(String mdp) {
-        if (mdp == null || mdp.length() < 12) {
-            return false;
-        }
-        int spec = 0;
-        int min = 0;
-        int maj = 0;
-        int chiffre = 0;
-
-        for (int i = 0; i < mdp.length(); i++) {
-            char c = mdp.charAt(i);
-            if (Character.isDigit(c)) {
-                chiffre++;
-            } else {
-                if (!Character.isLetterOrDigit(c)) {
-                    spec++;
-                } else {
-                    if (Character.isUpperCase(c)) {
-                        maj++;
-                    } else if (Character.isLowerCase(c)) {
-                        min++;
-                    }
-                }
-            }
-        }
-        return chiffre >= 1 && maj >= 1 && min >= 1 && spec >= 1;
-    }
-
+    public String getUsername() {
+		return username;
+	}
+    
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
 
@@ -260,7 +285,7 @@ public final class ClientTCP {
 
         if ("INSCRIPTION".equals(action)) {
             client = new ClientTCP(pseudo, mdp,null);
-            System.out.println("Serveur : " + client.inscription(mdp));
+            System.out.println("Serveur : " + client.inscription());
         } else if ("CONNEXION".equals(action)) {
             System.out.print("Clé AES (Base64) : ");
             String cle = scanner.nextLine().trim();
