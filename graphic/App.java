@@ -2,15 +2,19 @@ package graphic;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
+import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
+import javax.swing.JTextField;
+import javax.swing.SwingConstants;
 
 import model.ClientTCP;
 
@@ -20,6 +24,8 @@ public class App extends JFrame {
     private ClientTCP user;
     private JButton login, signup, put, get, list, delete;
     private JPanel loginPage, safePage;
+    private JTextField idField, pwField, keyField;
+    private JLabel idLabel, pwLabel, keyLabel;
 
     public App() {
         super("Coffre-fort numérique");
@@ -27,21 +33,49 @@ public class App extends JFrame {
         contentPanel = new JTabbedPane();
         getContentPane().add(contentPanel);
 
-        // === Onglet de connexion (seul onglet visible au départ) ===
-        loginPage = new JPanel(new BorderLayout());
+        // Onglet de connexion
+        loginPage = new JPanel(new GridLayout(0, 2, 0, 0));
         contentPanel.addTab("Connexion", loginPage);
 
-        JPanel buttonPanel = new JPanel(new FlowLayout());
+        loginPage.add(Box.createVerticalGlue());
+        loginPage.add(Box.createVerticalGlue());
+
+        idLabel = new JLabel("Identifiant");
+        idLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        loginPage.add(idLabel);
+        idField = new JTextField();
+        loginPage.add(idField);
+
+        loginPage.add(Box.createVerticalGlue());
+        loginPage.add(Box.createVerticalGlue());
+
+        pwLabel = new JLabel("Mot de passe");
+        pwLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        loginPage.add(pwLabel);
+        pwField = new JTextField();
+        loginPage.add(pwField);
+
+        loginPage.add(Box.createVerticalGlue());
+        loginPage.add(Box.createVerticalGlue());
+
+        keyLabel = new JLabel("Clé de chiffrement (à laisser vide lors d'une inscription)");
+        keyLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        loginPage.add(keyLabel);
+        keyField = new JTextField();
+        loginPage.add(keyField);
+
+        loginPage.add(Box.createVerticalGlue());
+        loginPage.add(Box.createVerticalGlue());
 
         login = new JButton("Se connecter");
         login.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                var username = JOptionPane.showInputDialog("Veuillez entrer votre identifiant.");
+                var username = idField.getText();
                 if (username == null) return;
-                var pw = JOptionPane.showInputDialog("Veuillez entrer votre mot de passe.");
+                var pw = pwField.getText();
                 if (pw == null) return;
-                var key = JOptionPane.showInputDialog("Veuillez entrer la clé de chiffrement.");
+                var key = keyField.getText();
                 if (key == null) return;
                 try {
                     user = new ClientTCP(username, pw, key);
@@ -49,9 +83,11 @@ public class App extends JFrame {
                         showSafePage();
                     } else {
                         JOptionPane.showMessageDialog(null, "L'un des champs renseignés est incorrect.");
+                        refresh();
                     }
                 } catch (Exception e2) {
                     JOptionPane.showMessageDialog(null, "Nous sommes désolés mais une erreur est survenue, veuillez réessayer.");
+                    refresh();
                 }
             }
         });
@@ -60,9 +96,9 @@ public class App extends JFrame {
         signup.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                var username = JOptionPane.showInputDialog("Veuillez entrer votre identifiant.");
+                var username = idField.getText();
                 if (username == null) return;
-                var pw = JOptionPane.showInputDialog("Veuillez entrer votre mot de passe.");
+                var pw = pwField.getText();
                 if (pw == null) return;
                 try {
                     user = new ClientTCP(username, pw, null);
@@ -70,27 +106,24 @@ public class App extends JFrame {
                         if (user.connect()) {
                             showSafePage();
                         } else {
-                            JOptionPane.showMessageDialog(null,
-                                    "Inscription réussie, mais connexion impossible.");
+                            JOptionPane.showMessageDialog(null, "Inscription réussie, mais connexion impossible.");
+                            refresh();
                         }
                     } else {
-                        JOptionPane.showMessageDialog(null,
-                                "L'inscription a échoué.");
+                        JOptionPane.showMessageDialog(null, "L'inscription a échoué.");
+                        refresh();
                     }
                 } catch (Exception e2) {
-                e2.printStackTrace();
-
-                JOptionPane.showMessageDialog(null,
-                        "Erreur : " + e2.getMessage());
-            }
+                    JOptionPane.showMessageDialog(null, "Erreur : " + e2.getMessage());
+                    refresh();
+                }
             }
         });
 
-        buttonPanel.add(login);
-        buttonPanel.add(signup);
-        loginPage.add(buttonPanel, BorderLayout.CENTER);
+        loginPage.add(login);
+        loginPage.add(signup);
 
-        // === Construction du safePage (mais PAS encore ajouté au tabbedPane) ===
+        // Onglet de requêtes
         safePage = new JPanel(new BorderLayout());
         safePage.add(new JLabel("Bienvenue dans votre coffre-fort numérique !"), BorderLayout.NORTH);
 
@@ -100,16 +133,19 @@ public class App extends JFrame {
         put.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                var filepath = JOptionPane.showInputDialog("Veuillez entrer le chemin absolu vers le fichier.");
+                // Ouverture de la modale de navigation
+                FileBrowserDialog browser = new FileBrowserDialog(App.this);
+                String filepath = browser.showAndSelect();
+
                 if (filepath == null) return;
+
                 try {
                     user.put(filepath);
+                    JOptionPane.showMessageDialog(App.this,
+                        "Fichier stocké avec succès :\n" + filepath);
                 } catch (Exception e1) {
-                    e1.printStackTrace();
-
-                    JOptionPane.showMessageDialog(null,
-                            "Erreur : " + e1.getClass().getSimpleName()
-                                    + "\n" + e1.getMessage());
+                    JOptionPane.showMessageDialog(App.this,
+                        "Erreur : " + e1.getClass().getSimpleName() + "\n" + e1.getMessage());
                 }
             }
         });
@@ -166,16 +202,20 @@ public class App extends JFrame {
         setVisible(true);
     }
 
-    /**
-     * Ajoute l'onglet du coffre-fort et bascule dessus.
-     * Appelée uniquement après une authentification réussie.
-     */
     private void showSafePage() {
         contentPanel.addTab("Votre coffre-fort", safePage);
         contentPanel.setSelectedComponent(safePage);
     }
 
+    private void refresh() {
+        contentPanel.setSelectedComponent(loginPage);
+        contentPanel.removeTabAt(1);
+        idField.setText("");
+        pwField.setText("");
+        keyField.setText("");
+    }
+
     public static void main(String[] args) {
-        var test = new App();
+        new App();
     }
 }
