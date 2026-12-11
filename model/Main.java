@@ -18,7 +18,7 @@ public class Main {
         Conn auth = new Conn();
 
         auth.inscription("roman", "MonSuperMdp1!");
-        auth.inscription("Natalia", "   ");
+        auth.inscription("alex", "   ");
 
         // Configuration JAAS
         Configuration config = new Configuration() {
@@ -35,7 +35,7 @@ public class Main {
         };
 
         // Tests JAAS
-        Utilisateur utilisateur =  testerConnexion(config,"Natalia","MonSuperMdp1!");
+        Utilisateur utilisateur =  testerConnexion(config,"alex","MonSuperMdp1!");
         testerEchecAuthentification(config);
 
         // Tests de gestion des fichiers
