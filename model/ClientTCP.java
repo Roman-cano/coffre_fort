@@ -200,9 +200,10 @@ public final class ClientTCP {
     /**
      * Asks the server to send the file then decrypts it
      * @param filename the file to get from the server
+     * @return A list of all the lines
      * @throws Exception if the connection failed
      */
-    public File get(String filename) throws Exception {
+    public ArrayList<String> get(String filename) throws Exception {
         var cipher = Cipher.getInstance("AES");
         cipher.init(Cipher.DECRYPT_MODE, key);
         out.println("GET:" + filename);
@@ -211,21 +212,19 @@ public final class ClientTCP {
             System.out.println("Serveur : " + (firstLine == null ? "ERREUR" : firstLine));
             return null;
         }
-        File fichierLocal = new File(filename);
+        var lines = new ArrayList<String>();
         System.out.println("--- Contenu de " + filename + " ---");
-        try (var fw = new FileWriter(fichierLocal)) {
-            String line = firstLine;
-            while (line != null && !"FIN_GET".equals(line)) {
-                var result = cipher.doFinal(Base64.getDecoder().decode(line));
-                String texteClair = new String(result, StandardCharsets.UTF_8);
-                System.out.println(texteClair);
-                fw.write(texteClair + System.lineSeparator());
-                line = in.readLine();
-            }
+        String line = firstLine;
+        while (line != null && !"FIN_GET".equals(line)) {
+            var result = cipher.doFinal(Base64.getDecoder().decode(line));
+            String texteClair = new String(result, StandardCharsets.UTF_8);
+            lines.add(texteClair + System.lineSeparator());
+            line = in.readLine();
         }
+        
         System.out.println("--------------------------------");
         System.out.println("Fichier récupéré et déchiffré : " + filename);
-        return fichierLocal;
+        return lines;
     }
 
     /**

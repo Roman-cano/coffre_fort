@@ -6,6 +6,7 @@ import java.awt.GridLayout;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.io.File;
 import java.util.ArrayList;
 
 import javax.swing.Box;
@@ -161,7 +162,7 @@ public class App extends JFrame {
                 var filename = JOptionPane.showInputDialog("Veuillez entrer le nom du fichier recherché.");
                 if (filename == null) return;
                 try {
-                    user.get(filename);
+                    displayFile(user.get(filename), filename);
                 } catch (Exception e1) {
                     JOptionPane.showMessageDialog(null, "Une erreur est survenue, veuillez réessayer.");
                 }
@@ -218,6 +219,20 @@ public class App extends JFrame {
         setVisible(true);
     }
 
+    private void displayFile(ArrayList<String> lines, String filename) {
+        if (lines == null || lines.isEmpty()) {
+            fileArea.setText("Aucun fichier dans votre coffre-fort.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append(filename).append("\n\n");
+        for (var line : lines) {
+            sb.append(line).append("\n");
+        }
+        fileArea.setText(sb.toString());
+        fileArea.setCaretPosition(0); // remonte en haut
+    }
+    
     /**
      * Affiche la liste des fichiers dans la zone centrale de safePage.
      * Si la liste est null ou vide, affiche un message d'attente.
